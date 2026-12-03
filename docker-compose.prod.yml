@@ -1,0 +1,102 @@
+# Stack Rukana untuk server produksi (rukana.my.id di belakang nginx host + Cloudflare).
+#
+# Rahasia dibaca dari dua berkas di server (TIDAK masuk git):
+#   ./.env           -> DB_PASSWORD, DB_ROOT_PASSWORD (substitusi ${...} di berkas ini)
+#   ./backend/.env   -> APP_KEY, ANTHROPIC_API_KEY, dan konfigurasi app lain
+#
+# Nilai produksi penting (APP_URL, domain Sanctum, dll.) diset langsung di bawah
+# dan menimpa nilai dari backend/.env. Hanya container `web` yang terekspos, di
+# 127.0.0.1:8080, lalu diproksikan nginx host untuk rukana.my.id.
+name: rukana
+
+x-backend: &backend
+  build:
+    context: ./backend
+    dockerfile: ../docker/backend.Dockerfile
+    additional_contexts:
+      docker: ./docker
+  image: rukana-backend:prod
+  env_file: ./backend/.env
+  environment:
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_URL: https://rukana.my.id
+    FRONTEND_URL: https://rukana.my.id
+    SANCTUM_STATEFUL_DOMAINS: rukana.my.id
+    SESSION_DOMAIN: rukana.my.id
+    SESSION_SECURE_COOKIE: "true"
+    DB_CONNECTION: mysql
+    DB_HOST: mysql
+    DB_PORT: "3306"
+    DB_DATABASE: rukana
+    DB_USERNAME: rukana
+    DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD di ./.env}
+    LOG_CHANNEL: stderr
+    PHP_CLI_SERVER_WORKERS: "4"
+  volumes:
+    - rukana-storage:/app/storage/app
+  restart: unless-stopped
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: rukana
+      MYSQL_USER: rukana
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD di ./.env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD di ./.env}
+      TZ: UTC
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - rukana-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    command: ["rukana-api-start"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 40s
+
+  queue:
+    <<: *backend
+    command: ["php", "artisan", "queue:work", "--timeout=300", "--tries=3"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  scheduler:
+    <<: *backend
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/frontend.Dockerfile
+      additional_contexts:
+        docker: ./docker
+    image: rukana-web:prod
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  rukana-mysql:
+  rukana-storage:

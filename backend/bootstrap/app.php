@@ -20,6 +20,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Di produksi app berjalan di belakang nginx + Cloudflare. Percayai proxy supaya
+        // X-Forwarded-Proto/For dihormati (URL https benar, cookie sesi ditandai secure).
+        // Container API tidak terekspos publik, hanya dijangkau lewat nginx, jadi '*' aman.
+        $middleware->trustProxies(at: '*');
+
         // Sanctum SPA: request dari origin di SANCTUM_STATEFUL_DOMAINS memakai sesi + cookie.
         $middleware->statefulApi();
 
