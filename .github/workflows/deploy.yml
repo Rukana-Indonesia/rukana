@@ -1,0 +1,43 @@
+name: Deploy to production
+
+# Deploy otomatis setiap push ke main, plus tombol manual (Run workflow).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Jangan jalankan dua deploy bersamaan ke server yang sama.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Siapkan kunci SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Kirim kode ke server (rsync)
+        run: |
+          rsync -az --delete \
+            --exclude='.git' \
+            --exclude='.env' \
+            --exclude='/backend/.env' \
+            --exclude='/backend/storage' \
+            --exclude='/backend/vendor' \
+            --exclude='/frontend/node_modules' \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new" \
+            ./ "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/home/ubuntu/rukana/"
+
+      - name: Build & jalankan ulang stack
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
+            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
+            'cd /home/ubuntu/rukana && docker compose -f docker-compose.prod.yml up -d --build && docker image prune -f'

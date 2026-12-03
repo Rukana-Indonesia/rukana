@@ -2,3 +2,7 @@
 ._*
 .idea/
 .vscode/
+
+# Rahasia server produksi (DB_PASSWORD, DB_ROOT_PASSWORD untuk docker-compose.prod.yml).
+.env
+.env.*
