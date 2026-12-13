@@ -97,6 +97,36 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Cadangan harian basis data ke volume rukana-backups (disimpan 14 hari).
+  # Pulihkan: docker compose -f docker-compose.prod.yml exec -T mysql \
+  #   sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" rukana' < rukana-YYYY-MM-DD.sql
+  # Volume ini masih di server yang sama: salin berkasnya ke luar server secara berkala.
+  backup:
+    image: mysql:8.4
+    environment:
+      MYSQL_PWD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD di ./.env}
+      TZ: Asia/Jakarta
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/backups/rukana-$$(date +%F).sql
+          if mysqldump -h mysql -u root --single-transaction --routines --no-tablespaces rukana > "$$f.tmp"; then
+            mv "$$f.tmp" "$$f" && echo "backup ok: $$f"
+          else
+            rm -f "$$f.tmp"; echo "backup GAGAL" >&2
+          fi
+          find /backups -name 'rukana-*.sql' -mtime +14 -delete
+          sleep 86400
+        done
+    volumes:
+      - rukana-backups:/backups
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   rukana-mysql:
   rukana-storage:
+  rukana-backups:

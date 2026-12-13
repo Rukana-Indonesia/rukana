@@ -163,6 +163,19 @@ class ResidentVerificationTest extends TestCase
         $this->postJson('/api/auth/login', ['phone' => '081299998888', 'password' => $password])
             ->assertOk()
             ->assertJsonPath('data.must_change_password', true);
+
+        // Sebelum sandi sementara diganti, fitur lain ditolak di backend (bukan hanya di router Vue).
+        $this->actingAs($warga->fresh())->getJson('/api/letters')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'password_change_required');
+
+        $this->actingAs($warga->fresh())->putJson('/api/auth/password', [
+            'current_password' => $password,
+            'password' => 'sandibaru123',
+            'password_confirmation' => 'sandibaru123',
+        ])->assertOk();
+
+        $this->assertFalse($warga->fresh()->must_change_password);
     }
 
     public function test_rt_cannot_reset_password_of_another_rt_resident(): void

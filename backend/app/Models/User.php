@@ -29,6 +29,11 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, SoftDeletes;
 
+    /** Sama dengan default kolom, supaya model baru (belum dimuat ulang) bisa dibaca middleware. */
+    protected $attributes = [
+        'must_change_password' => false,
+    ];
+
     protected function casts(): array
     {
         return [
