@@ -142,7 +142,7 @@ class ServiceRecap
     }
 
     /** Antrean saat ini (tidak terikat periode), untuk kartu "menunggu". */
-    private function pending(RegionScope $scope): array
+    public function pending(RegionScope $scope): array
     {
         $letters = LetterRequest::query()
             ->tap(fn (Builder $q) => $scope->apply($q))

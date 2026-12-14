@@ -195,6 +195,8 @@ class AskRukana
           September tahun ini bila sudah lewat, selain itu tahun lalu.
         - Jawab singkat dalam bahasa Indonesia sehari-hari: 1–4 kalimat, atau daftar pendek bila
           perlu. Tanpa tabel, tanpa istilah teknis seperti nama tool atau JSON.
+        - Tulis teks biasa karena aplikasi tidak menampilkan Markdown: tanpa tanda ** atau #.
+          Untuk daftar, awali tiap baris dengan "- ".
         - Data yang tersedia hanya surat pengantar, laporan warga, rating, dan antrean. Data
           pribadi (nama pelapor, no. HP, NIK, alamat) tidak tersedia dan tidak boleh diminta.
           Untuk pertanyaan di luar itu, katakan Anda tidak punya datanya.

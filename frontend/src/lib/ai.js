@@ -24,3 +24,14 @@ export function toolChip(tool) {
   if (tool.status === 'error') return `${tool.label}: tidak bisa diambil`
   return [tool.label, tool.region, tool.period].filter(Boolean).join(' · ')
 }
+
+/**
+ * Jawaban AI ditampilkan sebagai teks biasa. Prompt melarang Markdown, tapi jawaban
+ * lama (atau sesekali yang baru) bisa memuat tanda tebal dua bintang atau judul #;
+ * tandanya dibuang.
+ */
+export function plainText(text) {
+  return String(text ?? '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+}

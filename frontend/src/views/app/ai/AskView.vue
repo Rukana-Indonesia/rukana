@@ -7,7 +7,7 @@ import AppBadge from '@/components/ui/AppBadge.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
-import { toolChip } from '@/lib/ai'
+import { plainText, toolChip } from '@/lib/ai'
 import { api, errorMessage, fieldErrors } from '@/lib/api'
 import { formatDate, timeAgo } from '@/lib/format'
 
@@ -280,7 +280,7 @@ async function confirmDelete() {
               <p
                 class="max-w-[92%] rounded-2xl rounded-tl-md bg-desa-background px-4 py-3 leading-relaxed whitespace-pre-line"
               >
-                {{ m.content }}
+                {{ plainText(m.content) }}
               </p>
               <ul v-if="m.tools.length" class="flex flex-wrap gap-1.5" aria-label="Sumber data">
                 <li v-for="(tool, i) in m.tools" :key="i">

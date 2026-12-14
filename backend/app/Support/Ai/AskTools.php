@@ -60,7 +60,7 @@ class AskTools
                 'category' => ['type' => 'string', 'description' => 'Nama kategori atau subkategori, mis. "Sampah Menumpuk" atau "Infrastruktur". Kosongkan untuk semua kategori.'],
             ]),
             $tool('get_letter_stats', 'Rekap surat pengantar yang DIAJUKAN dalam periode: jumlah, selesai, berjalan, ditolak, per status, rata-rata hari proses, layanan terbanyak, dan rincian per RT.', [...$region, ...$period]),
-            $tool('get_pending_items', 'Antrean SAAT INI (tidak terikat periode): akun warga menunggu verifikasi, surat menunggu tindakan per tingkat, surat siap diambil, laporan belum selesai per tingkat.', $region),
+            $tool('get_pending_items', 'Antrean SAAT INI (tidak terikat periode): akun warga menunggu verifikasi, surat menunggu tindakan per tingkat, surat siap diambil, laporan belum selesai per tingkat, juga rincian yang sama per RW (wilayah desa) dan per RT (wilayah RW).', $region),
             $tool('get_rating_summary', 'Rating kepuasan (1–5) yang DIBERIKAN dalam periode: jumlah dan rata-rata, juga per RW/RT.', [...$region, ...$period]),
         ];
 
@@ -121,7 +121,8 @@ class AskTools
         if ($name === 'get_pending_items') {
             return [[
                 'wilayah' => $this->recap->scopeLabel($target),
-                'antrean_saat_ini' => RecapFacts::pending(RecapFacts::plain($this->recap->summary($target, Period::fromInput()))['pending']),
+                'antrean_saat_ini' => $this->pending($target),
+                ...$this->pendingByRegion($target),
             ], 'ok', $target];
         }
 
@@ -144,6 +145,38 @@ class AskTools
             ], 'ok', $target],
             'get_village_summary' => [[...RecapFacts::full($summary), 'per_rt' => null], 'ok', $target],
             default => [['error' => "Tool {$name} tidak dikenal."], 'error', $target],
+        };
+    }
+
+    private function pending(RegionScope $scope): array
+    {
+        return RecapFacts::pending(RecapFacts::plain($this->recap->pending($scope)));
+    }
+
+    /**
+     * Antrean per RW (scope desa) dan per RT (scope RW), supaya pertanyaan seperti
+     * "berapa laporan belum selesai di setiap RW" bisa dijawab. Wilayah tanpa
+     * antrean tetap ikut dengan angka 0, sama seperti rincian di dasbor.
+     */
+    private function pendingByRegion(RegionScope $scope): array
+    {
+        $rows = fn ($regions, callable $label, callable $narrow) => $regions
+            ->map(fn ($region) => ['wilayah' => $label($region), ...$this->pending($narrow($region))])
+            ->values()
+            ->all();
+
+        return match ($scope->level) {
+            Level::Village => ['per_rw' => $rows(
+                Rw::where('village_id', $scope->villageId)->orderBy('number')->get(),
+                fn (Rw $rw) => $rw->label(),
+                fn (Rw $rw) => $scope->narrow($rw),
+            )],
+            Level::Rw => ['per_rt' => $rows(
+                Rt::with('rw')->where('rw_id', $scope->rwId)->orderBy('number')->get(),
+                fn (Rt $rt) => "{$rt->label()}/{$rt->rw->label()}",
+                fn (Rt $rt) => $scope->narrow(null, $rt),
+            )],
+            default => [],
         };
     }
 

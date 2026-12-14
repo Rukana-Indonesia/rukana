@@ -189,6 +189,27 @@ class AskRukanaTest extends TestCase
         $this->assertLessThanOrEqual(16, $unions);
     }
 
+    /** UAT TC-017: antrean dirinci per RW untuk akun desa dan per RT untuk akun RW. */
+    public function test_pending_items_are_broken_down_by_region(): void
+    {
+        $this->ai->tools([['get_pending_items', ['rw' => null, 'rt' => null]]])->text('RW 03 punya 4 laporan belum selesai, RW 04 tidak ada.');
+        $this->actingAs($this->operator)->postJson('/api/ask', ['question' => 'Berapa laporan yang belum selesai di setiap RW?'])->assertCreated();
+
+        $pending = json_decode($this->toolResults(1)[0]['content'], true);
+        $perRw = collect($pending['per_rw'])->keyBy('wilayah');
+        $this->assertSame(4, array_sum($perRw['RW 03']['laporan_belum_selesai']));
+        $this->assertSame(0, array_sum($perRw['RW 04']['laporan_belum_selesai']));
+        $this->assertArrayNotHasKey('per_rt', $pending);
+
+        $this->ai->tools([['get_pending_items', ['rw' => null, 'rt' => null]]])->text('RT 01 punya 3, RT 02 punya 1.');
+        $this->actingAs($this->ketuaRw3)->postJson('/api/ask', ['question' => 'Laporan belum selesai per RT?'])->assertCreated();
+
+        $pending = json_decode($this->toolResults(3)[0]['content'], true);
+        $perRt = collect($pending['per_rt'])->keyBy('wilayah');
+        $this->assertSame(3, array_sum($perRt['RT 01/RW 03']['laporan_belum_selesai']));
+        $this->assertSame(1, array_sum($perRt['RT 02/RW 03']['laporan_belum_selesai']));
+    }
+
     public function test_conversation_continues_with_history_and_is_private(): void
     {
         $this->ai->tools([['get_pending_items', ['rw' => null, 'rt' => null]]])->text('Ada 1 laporan yang belum selesai di RT 02.');
